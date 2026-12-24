@@ -65,9 +65,7 @@ async function setup() {
   });
   await window.__TAURI__.event.listen("switch", ({ payload: [effect, on] }) => {
     $("buttons").hidden = false;
-    // The board also has a button for the flanger, which does not exist here yet.
-    const button = document.querySelector(`[data-effect=${effect}]`);
-    if (button) setSwitch(button, on);
+    setSwitch(document.querySelector(`[data-effect=${effect}]`), on);
   });
   await window.__TAURI__.event.listen("buttons-gone", () => { $("buttons").hidden = true; });
   await invoke("find_buttons");

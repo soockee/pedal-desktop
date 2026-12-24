@@ -4,7 +4,7 @@ use std::mem;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use effects::{Delay, Tremolo, drive};
+use effects::{Delay, Flanger, Tremolo, drive};
 
 /// The effects assume this many samples per second.
 const EFFECTS_RATE: f32 = 48_000.0;
@@ -27,7 +27,7 @@ impl Knob {
 }
 
 /// What the window changes and the audio thread reads. An effect is off when its
-/// `drive`, `depth` or `feedback` is 0.
+/// `drive`, `depth`, `feedback` or `flanger_depth` is 0.
 pub struct Knobs {
     drive: Knob,
     rate: Knob,
@@ -35,6 +35,8 @@ pub struct Knobs {
     /// Milliseconds between two echoes.
     time: Knob,
     feedback: Knob,
+    flanger_rate: Knob,
+    flanger_depth: Knob,
     volume: Knob,
 
     sample_rate: Knob,
@@ -52,6 +54,8 @@ impl Default for Knobs {
             depth: Knob::new(0.0),
             time: Knob::new(440.0),
             feedback: Knob::new(0.0),
+            flanger_rate: Knob::new(0.25),
+            flanger_depth: Knob::new(0.0),
             volume: Knob::new(0.0),
             sample_rate: Knob::new(EFFECTS_RATE),
             next_delay: Mutex::new(Delay::new(440.0)),
@@ -67,6 +71,8 @@ impl Knobs {
             "rate" => self.rate.set(value.clamp(0.1, 20.0)),
             "depth" => self.depth.set(value.clamp(0.0, 1.0)),
             "feedback" => self.feedback.set(value.clamp(0.0, 0.95)),
+            "flanger_rate" => self.flanger_rate.set(value.clamp(0.01, 10.0)),
+            "flanger_depth" => self.flanger_depth.set(value.clamp(0.0, 1.0)),
             "volume" => self.volume.set(value.clamp(0.0, 1.0)),
             "time" => {
                 self.time.set(value.clamp(1.0, 2000.0));
@@ -95,6 +101,9 @@ pub fn board(knobs: &Knobs, sample_rate: f32) -> impl FnMut(&mut [f32]) + Send {
     let mut delay = Delay::new(1.0); // replaced in the first buffer
     let mut rate = knobs.rate.get();
     let mut tremolo = new_tremolo(rate);
+    // shortcut: at 96 kHz the flanger's delay is half as long, give Flanger the sample
+    // rate when someone plays at more than 48 kHz.
+    let mut flanger = Flanger::new(0.0); // gets its rate in the first buffer
 
     move |samples| {
         // While the window is just putting a new delay there, try again next time.
@@ -110,13 +119,16 @@ pub fn board(knobs: &Knobs, sample_rate: f32) -> impl FnMut(&mut [f32]) + Send {
             rate = knobs.rate.get();
             tremolo = new_tremolo(rate);
         }
-        let (amount, depth) = (knobs.drive.get(), knobs.depth.get());
-        let (feedback, volume) = (knobs.feedback.get(), knobs.volume.get());
+        flanger.set_rate(knobs.flanger_rate.get() * EFFECTS_RATE / sample_rate);
+        let (amount, tremolo_depth) = (knobs.drive.get(), knobs.depth.get());
+        let (feedback, flanger_depth) = (knobs.feedback.get(), knobs.flanger_depth.get());
+        let volume = knobs.volume.get();
 
         for sample in samples {
             let driven = drive(*sample, amount);
-            let wobbling = tremolo.process(driven, depth);
-            *sample = delay.process(wobbling, feedback) * volume;
+            let wobbling = tremolo.process(driven, tremolo_depth);
+            let echoing = delay.process(wobbling, feedback);
+            *sample = flanger.process(echoing, flanger_depth) * volume;
         }
     }
 }
@@ -199,12 +211,29 @@ mod tests {
 
     #[test]
     fn every_effect_is_heard() {
-        for (name, value) in [("drive", 1.0), ("depth", 1.0), ("volume", 0.5)] {
+        for (name, value) in [
+            ("drive", 1.0),
+            ("depth", 1.0),
+            ("flanger_depth", 1.0),
+            ("volume", 0.5),
+        ] {
             let knobs = knobs(&[(name, value)]);
             let mut sound = vec![0.4; 6400];
             board(&knobs, 48_000.0)(&mut sound);
             assert!((sound[6000] - 0.4).abs() > 0.05, "{name} changes nothing");
         }
+    }
+
+    #[test]
+    fn turning_the_flanger_rate_does_not_click() {
+        let knobs = knobs(&[("flanger_depth", 0.5)]);
+        let mut board = board(&knobs, 48_000.0);
+        board(&mut [0.4; 6400]);
+        knobs.set("flanger_rate", 2.0).unwrap();
+        let mut sound = [0.4; 64];
+        board(&mut sound);
+        // The copy is still there: 0.4 plus half of 0.4.
+        assert!(sound.iter().all(|sample| (sample - 0.6).abs() < 0.001));
     }
 
     #[test]

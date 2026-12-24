@@ -11,9 +11,9 @@
   select { width: 100%; color: #f2f2f0; font-size: 15px; }
   select:disabled, button:disabled { opacity: .5; }
   #play { min-width: 110px; background: #f2f2f0; color: #1b1d20; border-color: transparent; font-weight: 600; }
-  #board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  #board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
   .pedal { display: flex; flex-direction: column; gap: 18px; padding: 20px; border-radius: 12px; color: #1b1d20; }
-  .drive { background: #f0a035; } .tremolo { background: #5cbf9b; } .delay { background: #7fa8e8; }
+  .drive { background: #f0a035; } .tremolo { background: #5cbf9b; } .delay { background: #7fa8e8; } .flanger { background: #e8746a; }
   .pedal h2 { font-size: 26px; }
   .pedal label { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
   input[type=range] { width: 100%; accent-color: #1b1d20; }
@@ -63,6 +63,12 @@
     <label>Time in ms <input type="number" min="1" max="2000"><input type="range" data-knob="time" aria-label="Time in ms, slider" min="1" max="2000" value="440"></label>
     <label>Feedback <output></output><input type="range" data-knob="feedback" data-switch min="0" max="0.9" step="0.01" value="0.4"></label>
     <button class="switch" data-effect="delay" aria-pressed="false">Off</button>
+  </section>
+  <section class="pedal flanger">
+    <h2>Flanger</h2>
+    <label>Rate <output></output><input type="range" data-knob="flanger_rate" data-unit=" Hz" min="0.05" max="2" step="0.05" value="0.25"></label>
+    <label>Depth <output></output><input type="range" data-knob="flanger_depth" data-switch min="0" max="1" step="0.01" value="0.7"></label>
+    <button class="switch" data-effect="flanger" aria-pressed="false">Off</button>
   </section>
 </main>
 

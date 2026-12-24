@@ -1,6 +1,6 @@
 # pedal-desktop
 
-A guitar pedalboard for Windows: drive, tremolo and delay in a row, with knobs you can turn while playing.
+A guitar pedalboard for Windows: drive, tremolo, delay and flanger in a row, with knobs you can turn while playing.
 
 It is written in Rust with [Tauri](https://tauri.app). The effects come from [pedal-rs](https://github.com/soockee/pedal-rs), where they also run on an ESP32, and the sound goes through [record-rs](https://github.com/soockee/record-rs).
 
