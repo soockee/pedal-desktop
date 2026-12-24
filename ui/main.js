@@ -16,13 +16,25 @@ function setPlaying(value) {
 // Switching an effect off means turning its data-switch knob to 0.
 function send(knob) {
   const off = "switch" in knob.dataset && knob.closest(".pedal").querySelector(".switch").ariaPressed === "false";
-  knob.parentElement.querySelector("output").textContent = knob.value + (knob.dataset.unit ?? "");
+  const shown = knob.parentElement.querySelector("output, input[type=number]");
+  // Do not change a number while it is being typed.
+  if (shown !== document.activeElement) shown.value = knob.value + (knob.dataset.unit ?? "");
   invoke("turn", { knob: knob.dataset.knob, value: off ? 0 : knob.valueAsNumber }).catch(error => show(error, true));
 }
 
 for (const knob of document.querySelectorAll("[data-knob]")) {
   knob.addEventListener("input", () => send(knob));
   send(knob);
+}
+
+for (const number of document.querySelectorAll("input[type=number]")) {
+  const knob = number.parentElement.querySelector("[data-knob]");
+  number.addEventListener("input", () => {
+    if (!number.value || !number.validity.valid) return;
+    knob.value = number.value;
+    send(knob);
+  });
+  number.addEventListener("blur", () => { number.value = knob.value; });
 }
 
 for (const button of document.querySelectorAll(".switch")) {

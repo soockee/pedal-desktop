@@ -32,13 +32,13 @@ pub struct Knobs {
     drive: Knob,
     rate: Knob,
     depth: Knob,
-    /// How many echoes come per second.
-    echoes: Knob,
+    /// Milliseconds between two echoes.
+    time: Knob,
     feedback: Knob,
     volume: Knob,
 
     sample_rate: Knob,
-    /// Another echo rate needs another buffer. It is made here, because the audio
+    /// Another delay time needs another buffer. It is made here, because the audio
     /// thread must not allocate memory. That thread only swaps the two.
     next_delay: Mutex<Delay>,
     delay_changed: AtomicBool,
@@ -50,11 +50,11 @@ impl Default for Knobs {
             drive: Knob::new(0.0),
             rate: Knob::new(4.0),
             depth: Knob::new(0.0),
-            echoes: Knob::new(3.0),
+            time: Knob::new(440.0),
             feedback: Knob::new(0.0),
             volume: Knob::new(0.0),
             sample_rate: Knob::new(EFFECTS_RATE),
-            next_delay: Mutex::new(Delay::new(3.0)),
+            next_delay: Mutex::new(Delay::new(440.0)),
             delay_changed: AtomicBool::new(false),
         }
     }
@@ -68,8 +68,8 @@ impl Knobs {
             "depth" => self.depth.set(value.clamp(0.0, 1.0)),
             "feedback" => self.feedback.set(value.clamp(0.0, 0.95)),
             "volume" => self.volume.set(value.clamp(0.0, 1.0)),
-            "echoes" => {
-                self.echoes.set(value.clamp(0.5, 50.0));
+            "time" => {
+                self.time.set(value.clamp(1.0, 2000.0));
                 self.prepare_delay();
             }
             _ => return Err(format!("there is no knob {name:?}")),
@@ -78,7 +78,7 @@ impl Knobs {
     }
 
     fn prepare_delay(&self) {
-        let delay = Delay::new(self.echoes.get() * EFFECTS_RATE / self.sample_rate.get());
+        let delay = Delay::new(self.time.get() * self.sample_rate.get() / EFFECTS_RATE);
         let mut next = self.next_delay.lock().unwrap();
         *next = delay;
         self.delay_changed.store(true, Ordering::Relaxed);
@@ -92,7 +92,7 @@ pub fn board(knobs: &Knobs, sample_rate: f32) -> impl FnMut(&mut [f32]) + Send {
 
     knobs.sample_rate.set(sample_rate);
     knobs.prepare_delay();
-    let mut delay = Delay::new(10.0); // replaced in the first buffer
+    let mut delay = Delay::new(1.0); // replaced in the first buffer
     let mut rate = knobs.rate.get();
     let mut tremolo = new_tremolo(rate);
 
@@ -177,17 +177,24 @@ mod tests {
     }
 
     #[test]
-    fn echo_rate_does_not_depend_on_the_sample_rate() {
+    fn echo_time_does_not_depend_on_the_sample_rate() {
         for (rate, expected) in [(48_000.0, 4800), (44_100.0, 4410), (96_000.0, 9600)] {
-            let knobs = knobs(&[("echoes", 10.0), ("feedback", 0.5)]);
+            let knobs = knobs(&[("time", 100.0), ("feedback", 0.5)]);
             let sound = play(&mut board(&knobs, rate), true, expected + 100);
             assert_eq!(loud(&sound), [0, expected]);
         }
     }
 
     #[test]
+    fn the_time_is_in_milliseconds() {
+        let knobs = knobs(&[("time", 440.0), ("feedback", 0.5)]);
+        let sound = play(&mut board(&knobs, 48_000.0), true, 48_000);
+        assert_eq!(loud(&sound), [0, 21_120, 42_240]);
+    }
+
+    #[test]
     fn turning_the_feedback_keeps_the_echoes() {
-        let knobs = knobs(&[("echoes", 10.0), ("feedback", 0.5)]);
+        let knobs = knobs(&[("time", 100.0), ("feedback", 0.5)]);
         let mut board = board(&knobs, 48_000.0);
         play(&mut board, true, 640);
         knobs.set("feedback", 0.9).unwrap();
@@ -195,17 +202,17 @@ mod tests {
     }
 
     #[test]
-    fn the_echo_rate_can_change_while_playing() {
-        let knobs = knobs(&[("echoes", 10.0), ("feedback", 0.5)]);
+    fn the_echo_time_can_change_while_playing() {
+        let knobs = knobs(&[("time", 100.0), ("feedback", 0.5)]);
         let mut board = board(&knobs, 48_000.0);
         play(&mut board, false, 640);
-        knobs.set("echoes", 5.0).unwrap();
+        knobs.set("time", 200.0).unwrap();
         assert_eq!(loud(&play(&mut board, true, 9700)), [0, 9600]);
     }
 
     #[test]
     fn a_switched_off_delay_forgets_its_echoes() {
-        let knobs = knobs(&[("echoes", 10.0), ("feedback", 0.9)]);
+        let knobs = knobs(&[("time", 100.0), ("feedback", 0.9)]);
         let mut board = board(&knobs, 48_000.0);
         play(&mut board, true, 640);
         knobs.set("feedback", 0.0).unwrap();

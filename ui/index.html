@@ -17,6 +17,7 @@
   .pedal h2 { font-size: 26px; }
   .pedal label { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
   input[type=range] { width: 100%; accent-color: #1b1d20; }
+  .pedal input[type=number] { width: 4.5em; margin: -4px 0; padding: 2px 6px; font: inherit; text-align: right; color: inherit; background: #ffffff66; border: 1px solid #1b1d20; border-radius: 4px; }
   .pedal input[type=range] { grid-column: 1 / 3; }
   .switch { margin-top: auto; padding: 14px; border: 2px solid #1b1d20; background: transparent; color: #1b1d20; font-weight: 600; }
   .switch::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 10px; border-radius: 50%; border: 2px solid #1b1d20; vertical-align: -1px; }
@@ -59,7 +60,7 @@
   </section>
   <section class="pedal delay">
     <h2>Delay</h2>
-    <label>Rate <output></output><input type="range" data-knob="echoes" data-unit=" Hz" min="1" max="20" step="0.5" value="3"></label>
+    <label>Time in ms <input type="number" min="1" max="2000"><input type="range" data-knob="time" aria-label="Time in ms, slider" min="1" max="2000" value="440"></label>
     <label>Feedback <output></output><input type="range" data-knob="feedback" data-switch min="0" max="0.9" step="0.01" value="0.4"></label>
     <button class="switch" aria-pressed="false">Off</button>
   </section>
