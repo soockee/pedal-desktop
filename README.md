@@ -18,6 +18,12 @@ If you hear crackling, choose a larger buffer. If the sound comes too late, choo
 
 Changing the delay time while playing starts the echoes over.
 
+## Buttons and LEDs
+
+The ESP32 board of [pedal-rs](https://github.com/soockee/pedal-rs#buttons-and-leds) can switch the effects. Connect it by USB, before or after starting the app. "Buttons connected" appears, and from then on the buttons, the LEDs and the window always show the same. When the board connects, the window takes over what is on there.
+
+The app keeps the board's port open. Close the app before you flash the board or open its monitor.
+
 ## Build
 
 You need Podman, and [pedal-rs](https://github.com/soockee/pedal-rs) and [record-rs](https://github.com/soockee/record-rs) next to this folder. This checks and tests everything and puts the program into `dist`:

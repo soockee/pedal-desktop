@@ -1,6 +1,6 @@
 [package]
 name = "pedal-desktop"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 description = "A guitar pedalboard for Windows"
 license = "MIT"
@@ -10,6 +10,7 @@ publish = false
 # Both repositories are expected next to this one.
 effects = { path = "../pedal-rs/effects" }
 record-rs = { path = "../record-rs" }
+serialport = { version = "4", default-features = false }
 # custom-protocol puts the files of ui/ into the exe.
 tauri = { version = "2", features = ["custom-protocol"] }
 

@@ -121,9 +121,40 @@ pub fn board(knobs: &Knobs, sample_rate: f32) -> impl FnMut(&mut [f32]) + Send {
     }
 }
 
+/// The effects in the order of the buttons on the ESP32 board of pedal-rs.
+const BUTTONS: [&str; 4] = ["drive", "tremolo", "delay", "flanger"];
+
+/// The key that turns an effect on the board on and off.
+pub fn button_key(effect: &str) -> Option<u8> {
+    let position = BUTTONS.iter().position(|&name| name == effect)?;
+    Some(b'1' + position as u8)
+}
+
+/// Reads a line like "drive on" from the board. Other lines are not about a button.
+pub fn button_state(line: &str) -> Option<(&str, bool)> {
+    let (effect, state) = line.trim().split_once(' ')?;
+    button_key(effect)?;
+    match state {
+        "on" => Some((effect, true)),
+        "off" => Some((effect, false)),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn button_lines_are_told_apart_from_other_lines() {
+        assert_eq!(button_state("drive on\r"), Some(("drive", true)));
+        assert_eq!(button_state("flanger off"), Some(("flanger", false)));
+        for other in ["", "input peak -0 dB", "drive", "drive maybe", "mode on"] {
+            assert_eq!(button_state(other), None, "{other}");
+        }
+        assert_eq!(button_key("delay"), Some(b'3'));
+        assert_eq!(button_key("volume"), None);
+    }
 
     fn knobs(values: &[(&str, f32)]) -> Knobs {
         let knobs = Knobs::default();

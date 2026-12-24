@@ -37,12 +37,17 @@ for (const number of document.querySelectorAll("input[type=number]")) {
   number.addEventListener("blur", () => { number.value = knob.value; });
 }
 
+function setSwitch(button, on) {
+  button.ariaPressed = String(on);
+  button.textContent = on ? "On" : "Off";
+  send(button.closest(".pedal").querySelector("[data-switch]"));
+}
+
 for (const button of document.querySelectorAll(".switch")) {
-  button.addEventListener("click", () => {
-    const on = button.ariaPressed === "false";
-    button.ariaPressed = String(on);
-    button.textContent = on ? "On" : "Off";
-    send(button.closest(".pedal").querySelector("[data-switch]"));
+  button.addEventListener("click", async () => {
+    // With the ESP32 board connected, the board switches and then sends the event "switch".
+    const sent = await invoke("press", { effect: button.dataset.effect });
+    if (!sent) setSwitch(button, button.ariaPressed === "false");
   });
 }
 
@@ -58,6 +63,14 @@ async function setup() {
     setPlaying(false);
     show(error ?? "Stopped", Boolean(error));
   });
+  await window.__TAURI__.event.listen("switch", ({ payload: [effect, on] }) => {
+    $("buttons").hidden = false;
+    // The board also has a button for the flanger, which does not exist here yet.
+    const button = document.querySelector(`[data-effect=${effect}]`);
+    if (button) setSwitch(button, on);
+  });
+  await window.__TAURI__.event.listen("buttons-gone", () => { $("buttons").hidden = true; });
+  await invoke("find_buttons");
   const drivers = await invoke("drivers");
   for (const name of drivers) $("driver").add(new Option(name));
   $("play").disabled = drivers.length === 0;

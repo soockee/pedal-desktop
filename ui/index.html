@@ -50,25 +50,26 @@
   <section class="pedal drive">
     <h2>Drive</h2>
     <label>Amount <output></output><input type="range" data-knob="drive" data-switch min="0" max="1" step="0.01" value="0.6"></label>
-    <button class="switch" aria-pressed="false">Off</button>
+    <button class="switch" data-effect="drive" aria-pressed="false">Off</button>
   </section>
   <section class="pedal tremolo">
     <h2>Tremolo</h2>
     <label>Rate <output></output><input type="range" data-knob="rate" data-unit=" Hz" min="0.5" max="10" step="0.5" value="4"></label>
     <label>Depth <output></output><input type="range" data-knob="depth" data-switch min="0" max="1" step="0.01" value="0.6"></label>
-    <button class="switch" aria-pressed="false">Off</button>
+    <button class="switch" data-effect="tremolo" aria-pressed="false">Off</button>
   </section>
   <section class="pedal delay">
     <h2>Delay</h2>
     <label>Time in ms <input type="number" min="1" max="2000"><input type="range" data-knob="time" aria-label="Time in ms, slider" min="1" max="2000" value="440"></label>
     <label>Feedback <output></output><input type="range" data-knob="feedback" data-switch min="0" max="0.9" step="0.01" value="0.4"></label>
-    <button class="switch" aria-pressed="false">Off</button>
+    <button class="switch" data-effect="delay" aria-pressed="false">Off</button>
   </section>
 </main>
 
 <footer>
   <label>Volume <input type="range" data-knob="volume" min="0" max="1" step="0.01" value="0.2"><output></output></label>
   <p id="message" role="status">Looking for ASIO drivers…</p>
+  <p id="buttons" role="status" hidden>Buttons connected</p>
 </footer>
 
 <script src="main.js"></script>
