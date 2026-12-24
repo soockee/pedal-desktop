@@ -1,0 +1,220 @@
+//! The pedalboard: the effects of pedal-rs in a row, with knobs that can be turned while playing.
+
+use std::mem;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+use effects::{Delay, Tremolo, drive};
+
+/// The effects assume this many samples per second.
+const EFFECTS_RATE: f32 = 48_000.0;
+
+/// A number that one thread can change while another reads it.
+struct Knob(AtomicU32);
+
+impl Knob {
+    fn new(value: f32) -> Self {
+        Self(AtomicU32::new(value.to_bits()))
+    }
+
+    fn get(&self) -> f32 {
+        f32::from_bits(self.0.load(Ordering::Relaxed))
+    }
+
+    fn set(&self, value: f32) {
+        self.0.store(value.to_bits(), Ordering::Relaxed);
+    }
+}
+
+/// What the window changes and the audio thread reads. An effect is off when its
+/// `drive`, `depth` or `feedback` is 0.
+pub struct Knobs {
+    drive: Knob,
+    rate: Knob,
+    depth: Knob,
+    time: Knob,
+    feedback: Knob,
+    volume: Knob,
+
+    sample_rate: Knob,
+    /// Another delay time needs another buffer. It is made here, because the audio
+    /// thread must not allocate memory. That thread only swaps the two.
+    next_delay: Mutex<Delay>,
+    delay_changed: AtomicBool,
+}
+
+impl Default for Knobs {
+    fn default() -> Self {
+        Self {
+            drive: Knob::new(0.0),
+            rate: Knob::new(4.0),
+            depth: Knob::new(0.0),
+            time: Knob::new(0.3),
+            feedback: Knob::new(0.0),
+            volume: Knob::new(0.0),
+            sample_rate: Knob::new(EFFECTS_RATE),
+            next_delay: Mutex::new(Delay::new(0.3)),
+            delay_changed: AtomicBool::new(false),
+        }
+    }
+}
+
+impl Knobs {
+    pub fn set(&self, name: &str, value: f32) -> Result<(), String> {
+        match name {
+            "drive" => self.drive.set(value.clamp(0.0, 1.0)),
+            "rate" => self.rate.set(value.clamp(0.1, 20.0)),
+            "depth" => self.depth.set(value.clamp(0.0, 1.0)),
+            "feedback" => self.feedback.set(value.clamp(0.0, 0.95)),
+            "volume" => self.volume.set(value.clamp(0.0, 1.0)),
+            "time" => {
+                self.time.set(value.clamp(0.02, 2.0));
+                self.prepare_delay();
+            }
+            _ => return Err(format!("there is no knob {name:?}")),
+        }
+        Ok(())
+    }
+
+    fn prepare_delay(&self) {
+        let delay = Delay::new(self.time.get() * self.sample_rate.get() / EFFECTS_RATE);
+        let mut next = self.next_delay.lock().unwrap();
+        *next = delay;
+        self.delay_changed.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Returns the function that runs the whole board on each buffer. It never blocks
+/// or allocates, so the audio driver can call it.
+pub fn board(knobs: &Knobs, sample_rate: f32) -> impl FnMut(&mut [f32]) + Send {
+    let new_tremolo = move |rate: f32| Tremolo::new(rate * EFFECTS_RATE / sample_rate);
+
+    knobs.sample_rate.set(sample_rate);
+    knobs.prepare_delay();
+    let mut delay = Delay::new(0.1); // replaced in the first buffer
+    let mut rate = knobs.rate.get();
+    let mut tremolo = new_tremolo(rate);
+
+    move |samples| {
+        // While the window is just putting a new delay there, try again next time.
+        if knobs.delay_changed.load(Ordering::Relaxed)
+            && let Ok(mut next) = knobs.next_delay.try_lock()
+        {
+            mem::swap(&mut delay, &mut *next);
+            knobs.delay_changed.store(false, Ordering::Relaxed);
+        }
+        // shortcut: turning the rate starts the tremolo over, give Tremolo a way to
+        // change its rate when that is audible.
+        if rate != knobs.rate.get() {
+            rate = knobs.rate.get();
+            tremolo = new_tremolo(rate);
+        }
+        let (amount, depth) = (knobs.drive.get(), knobs.depth.get());
+        let (feedback, volume) = (knobs.feedback.get(), knobs.volume.get());
+
+        for sample in samples {
+            let driven = drive(*sample, amount);
+            let wobbling = tremolo.process(driven, depth);
+            *sample = delay.process(wobbling, feedback) * volume;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn knobs(values: &[(&str, f32)]) -> Knobs {
+        let knobs = Knobs::default();
+        knobs.set("volume", 1.0).unwrap();
+        for (name, value) in values {
+            knobs.set(name, *value).unwrap();
+        }
+        knobs
+    }
+
+    /// Plays `length` samples in buffers of 64: a click of 0.5 first if wanted, then silence.
+    fn play(board: &mut impl FnMut(&mut [f32]), click: bool, length: usize) -> Vec<f32> {
+        let mut sound = vec![0.0; length];
+        if click {
+            sound[0] = 0.5;
+        }
+        sound.chunks_mut(64).for_each(board);
+        sound
+    }
+
+    fn loud(sound: &[f32]) -> Vec<usize> {
+        (0..sound.len())
+            .filter(|i| sound[*i].abs() > 0.01)
+            .collect()
+    }
+
+    #[test]
+    fn all_effects_off_changes_nothing() {
+        let knobs = knobs(&[]);
+        let mut sound = [0.5, -0.25, 0.0, 1.0];
+        board(&knobs, 48_000.0)(&mut sound);
+        assert_eq!(sound, [0.5, -0.25, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn starts_silent() {
+        let knobs = Knobs::default();
+        let mut sound = [0.5; 64];
+        board(&knobs, 48_000.0)(&mut sound);
+        assert_eq!(sound, [0.0; 64]);
+    }
+
+    #[test]
+    fn every_effect_is_heard() {
+        for (name, value) in [("drive", 1.0), ("depth", 1.0), ("volume", 0.5)] {
+            let knobs = knobs(&[(name, value)]);
+            let mut sound = vec![0.4; 6400];
+            board(&knobs, 48_000.0)(&mut sound);
+            assert!((sound[6000] - 0.4).abs() > 0.05, "{name} changes nothing");
+        }
+    }
+
+    #[test]
+    fn echo_time_does_not_depend_on_the_sample_rate() {
+        for (rate, expected) in [(48_000.0, 4800), (44_100.0, 4410), (96_000.0, 9600)] {
+            let knobs = knobs(&[("time", 0.1), ("feedback", 0.5)]);
+            let sound = play(&mut board(&knobs, rate), true, expected + 100);
+            assert_eq!(loud(&sound), [0, expected]);
+        }
+    }
+
+    #[test]
+    fn turning_the_feedback_keeps_the_echoes() {
+        let knobs = knobs(&[("time", 0.1), ("feedback", 0.5)]);
+        let mut board = board(&knobs, 48_000.0);
+        play(&mut board, true, 640);
+        knobs.set("feedback", 0.9).unwrap();
+        assert_eq!(loud(&play(&mut board, false, 4800)), [4800 - 640]);
+    }
+
+    #[test]
+    fn the_echo_time_can_change_while_playing() {
+        let knobs = knobs(&[("time", 0.1), ("feedback", 0.5)]);
+        let mut board = board(&knobs, 48_000.0);
+        play(&mut board, false, 640);
+        knobs.set("time", 0.2).unwrap();
+        assert_eq!(loud(&play(&mut board, true, 9700)), [0, 9600]);
+    }
+
+    #[test]
+    fn a_switched_off_delay_forgets_its_echoes() {
+        let knobs = knobs(&[("time", 0.1), ("feedback", 0.9)]);
+        let mut board = board(&knobs, 48_000.0);
+        play(&mut board, true, 640);
+        knobs.set("feedback", 0.0).unwrap();
+        play(&mut board, false, 4800);
+        knobs.set("feedback", 0.9).unwrap();
+        assert_eq!(loud(&play(&mut board, false, 9600)), []);
+    }
+
+    #[test]
+    fn unknown_knobs_are_refused() {
+        assert!(Knobs::default().set("reverb", 1.0).is_err());
+    }
+}

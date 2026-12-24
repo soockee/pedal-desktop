@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Lets the window listen for the message that playing has stopped",
+  "windows": ["main"],
+  "permissions": ["core:event:default"]
+}

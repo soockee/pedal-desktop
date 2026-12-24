@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Check, test and build
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: pedal-desktop
+    env:
+      # The exe then runs without the Visual C++ runtime.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      # Cargo.toml expects the other two repositories next to this one.
+      - uses: actions/checkout@v7
+        with:
+          path: pedal-desktop
+      - uses: actions/checkout@v7
+        with:
+          repository: soockee/record-rs
+          path: record-rs
+      - uses: actions/checkout@v7
+        with:
+          repository: soockee/pedal-rs
+          path: pedal-rs
+      # The same version as in the Containerfile.
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
+      - run: rustup default 1.100.1
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --lib
+      - run: cargo build --locked --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: pedal-desktop/target/release/pedal-desktop.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+          path: dist
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.exe --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
