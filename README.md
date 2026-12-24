@@ -16,7 +16,7 @@ All inputs of the interface are mixed and played on all its outputs. A microphon
 
 If you hear crackling, choose a larger buffer. If the sound comes too late, choose a smaller one. The driver may keep that size for other programs.
 
-Changing the delay time while playing starts the echoes over.
+Changing the delay rate while playing starts the echoes over.
 
 ## Build
 
