@@ -60,16 +60,10 @@ function setSwitch(pedal, on) {
   send(pedal.on[0]);
 }
 
-async function press(pedal) {
-  if (song === 0) {
-    // In the first song the switches are not part of the sound, and the board has them too.
-    // With the board connected, it switches and then sends the event "board".
-    const sent = switches.includes(pedal.effect) && await invoke("press", { effect: pedal.effect });
-    if (!sent) setSwitch(pedal, isOff(pedal));
-  } else {
-    setSwitch(pedal, isOff(pedal));
-    turned(pedal.on[0]);
-  }
+function press(pedal, on) {
+  setSwitch(pedal, on);
+  // In the first song the switches are not part of the sound.
+  if (song > 0) turned(pedal.on[0]);
 }
 
 function draw(pedal, infos) {
@@ -81,7 +75,7 @@ function draw(pedal, infos) {
     const button = pedal.button = document.createElement("button");
     button.className = "switch";
     button.ariaLabel = pedal.title;
-    button.addEventListener("click", () => press(pedal));
+    button.addEventListener("click", () => press(pedal, isOff(pedal)));
     element.firstChild.append(button);
   }
   for (const name of pedal.knobs) {
@@ -140,7 +134,7 @@ async function open(newSong, newSection) {
     $("about").textContent = songs[song].about;
     $("sections").replaceChildren(...songs[song].sections.map((_, i) => {
       const button = document.createElement("button");
-      button.addEventListener("click", () => choose(song, i));
+      button.addEventListener("click", () => open(song, i).catch(showError));
       return button;
     }));
   }
@@ -151,8 +145,8 @@ async function open(newSong, newSection) {
     const on = Number(values.get(name)) > 0;
     // Switching the pedal on later should be heard.
     if (!on) values.set(name, start);
-    // In the first song, the pedals of the board stay as they are.
-    if (song > 0 || songChanged || !pedal.effect) setSwitch(pedal, on && (song > 0 || !pedal.effect));
+    // For free playing, the pedals with a button on the board start switched off.
+    setSwitch(pedal, on && (song > 0 || !pedal.effect));
   }
   for (const [name, value] of values) {
     if (!knobs.has(name)) continue;
@@ -162,13 +156,7 @@ async function open(newSong, newSection) {
   updateButtons();
 }
 
-function choose(song, section) {
-  open(song, section).catch(showError);
-  // The board follows, and without a board nothing happens.
-  invoke("choose", { song, section });
-}
-
-$("song").addEventListener("change", () => choose($("song").selectedIndex, 0));
+$("song").addEventListener("change", () => open($("song").selectedIndex, 0).catch(showError));
 
 $("save").addEventListener("click", async () => {
   try {
@@ -234,13 +222,19 @@ async function stopRecording() {
   show(`Saved ${await invoke("stop_recording", { title, knobs: soundAsText(true) })}`);
 }
 
-async function followBoard({ payload: [boardSong, boardSection, on] }) {
-  $("buttons").hidden = false;
-  if (boardSong !== song || boardSection !== section) await open(boardSong, boardSection);
-  if (song !== 0) return;
+/* The board: it keeps one sound, and its buttons also switch the pedals here */
+
+$("board").addEventListener("click", () => invoke("put_on_board", { knobs: soundAsText(true) }).catch(showError));
+
+let boardOn; // which effects are on there, while it is connected
+function followBoard({ payload: on }) {
+  $("board").hidden = false;
+  const before = boardOn ?? on;
+  boardOn = on;
   for (const pedal of PEDALS) {
-    const index = switches.indexOf(pedal.effect);
-    if (index >= 0) setSwitch(pedal, on[index]);
+    const i = switches.indexOf(pedal.effect);
+    // Only what a button has just changed, because the board may have another sound.
+    if (i >= 0 && on[i] !== before[i] && on[i] === isOff(pedal)) press(pedal, on[i]);
   }
 }
 
@@ -258,9 +252,12 @@ async function setup() {
     show(error ?? "Stopped", Boolean(error));
     stopRecording().catch(showError); // what was played until now is kept
   });
-  await listen("board", event => followBoard(event).catch(showError));
-  await listen("board-gone", () => { $("buttons").hidden = true; });
-  await listen("board-error", ({ payload }) => show(`The board says: ${payload}`, true));
+  await listen("board", followBoard);
+  await listen("board-gone", () => {
+    $("board").hidden = true;
+    boardOn = undefined;
+  });
+  await listen("board-stored", ({ payload: error }) => show(error ? `The board says: ${error}` : "The sound is on the board. It keeps it without the computer.", Boolean(error)));
   await invoke("find_buttons");
   const drivers = await invoke("drivers");
   for (const name of drivers) $("driver").add(new Option(name));

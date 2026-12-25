@@ -29,7 +29,10 @@ While playing, click **Record**, and again to stop, after at most two minutes. Y
 
 ## Buttons and LEDs
 
-The ESP32 board of [pedal-rs](https://github.com/soockee/pedal-rs#buttons-and-leds) can choose songs and sections and switch the effects. Connect it by USB, before or after starting the app. "Board connected" appears, and from then on the buttons, the LEDs and the window always show the same. When the board connects, the window takes over what is chosen there, and the board gets all your saved sounds. It keeps them without the computer.
+The ESP32 board of [pedal-rs](https://github.com/soockee/pedal-rs#buttons-and-leds) keeps one sound and plays it without the computer. Connect it by USB, before or after starting the app. Then:
+
+- **Put this sound on the board** sends what you hear in the window, also knobs you have not saved. The board remembers it when the power is off. Nothing else in the window changes the board.
+- The four buttons on the board also switch the same pedals in the window.
 
 The board needs the program of pedal-rs from the same version or later. An older one is ignored.
 

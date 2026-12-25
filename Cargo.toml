@@ -8,8 +8,10 @@ publish = false
 
 [dependencies]
 # Both repositories are expected next to this one.
+board = { path = "../pedal-rs/board" }
 effects = { path = "../pedal-rs/effects" }
 record-rs = { path = "../record-rs" }
+songs = { path = "../pedal-rs/songs" }
 serde = { version = "1", features = ["derive"] }
 serialport = { version = "4", default-features = false }
 # custom-protocol puts the files of ui/ into the exe.

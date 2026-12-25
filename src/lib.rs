@@ -8,8 +8,10 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::{fs, io};
 
-use effects::{KNOBS, Knob, Rig, SONGS, SWITCHES, Settings, settings_line, storage_key};
+use board::{SWITCHES, settings_line};
+use effects::{KNOBS, Knob, Rig, Settings};
 use serde::Serialize;
+use songs::SONGS;
 
 pub use recording::Recording;
 
@@ -117,7 +119,7 @@ pub fn board(knobs: &Knobs, sample_rate: f32) -> impl FnMut(&mut [f32]) + Send {
 pub struct Info {
     knobs: Vec<KnobInfo>,
     songs: Vec<SongInfo>,
-    /// The effects that the buttons of the board switch in the first song.
+    /// The effects that the buttons of the board switch.
     switches: Vec<&'static str>,
 }
 
@@ -155,7 +157,7 @@ pub fn info() -> Info {
     Info {
         knobs: knobs.collect(),
         songs: songs.collect(),
-        switches: SWITCHES.iter().map(|(name, _)| *name).collect(),
+        switches: SWITCHES.iter().map(|(name, ..)| *name).collect(),
     }
 }
 
@@ -170,7 +172,10 @@ impl Sounds {
         if !exists {
             return Err(format!("there is no song {song} with a section {section}"));
         }
-        Ok(self.0.join(storage_key(song, section) + ".txt"))
+        // Does not depend on the order of the songs.
+        let name = SONGS[song].name.chars().filter(char::is_ascii_alphanumeric);
+        let name: String = name.collect();
+        Ok(self.0.join(format!("{name}-{section}.txt")))
     }
 
     /// The knobs of a section, one line each, and whether they differ from the original.
@@ -199,27 +204,6 @@ impl Sounds {
             _ => Ok(()),
         }
     }
-
-    /// The command that gives the ESP32 board the same section.
-    pub fn board_command(&self, song: usize, section: usize) -> Result<String, String> {
-        let (text, changed) = self.load(song, section)?;
-        Ok(if changed {
-            let knobs = settings_line(&Settings::from_text(&text));
-            format!(":save {song} {section} {knobs}\n")
-        } else {
-            format!(":reset {song} {section}\n")
-        })
-    }
-
-    pub fn all_board_commands(&self) -> Vec<String> {
-        let sections = SONGS.iter().enumerate().flat_map(|(index, song)| {
-            (0..song.sections.len()).map(move |section| (index, section))
-        });
-        // A file that cannot be read is reported when its section is opened.
-        sections
-            .filter_map(|(song, section)| self.board_command(song, section).ok())
-            .collect()
-    }
 }
 
 /// Writes a new file first, so that a crash never leaves half a file.
@@ -232,10 +216,9 @@ fn replace(file: &Path, text: &str) -> io::Result<()> {
     fs::rename(new, file)
 }
 
-/// The key that turns an effect on the board on and off.
-pub fn button_key(effect: &str) -> Option<u8> {
-    let position = SWITCHES.iter().position(|(name, _)| *name == effect)?;
-    Some(b'1' + position as u8)
+/// The command that puts a sound on the ESP32 board.
+pub fn board_command(knobs: &str) -> String {
+    format!(":sound {}\n", settings_line(&Settings::from_text(knobs)))
 }
 
 #[cfg(test)]
@@ -321,11 +304,11 @@ mod tests {
     fn a_section_can_be_saved_and_reset() {
         let sounds = sounds("save");
         let (original, changed) = sounds.load(1, 2).unwrap();
-        assert!(!changed && original.contains("fuzz 0.7\n"));
+        assert!(!changed && original.contains("fuzz 0.25\n"));
 
-        sounds.save(1, 2, "fuzz 0.25\nclean 1\n").unwrap();
+        sounds.save(1, 2, "fuzz 0.4\nclean 0.5\n").unwrap();
         let (text, changed) = sounds.load(1, 2).unwrap();
-        assert!(changed && text.contains("fuzz 0.25\n") && text.contains("clean 1\n"));
+        assert!(changed && text.contains("fuzz 0.4\n") && text.contains("clean 0.5\n"));
         assert!(!sounds.load(1, 1).unwrap().1, "another section changed too");
 
         sounds.reset(1, 2).unwrap();
@@ -346,25 +329,24 @@ mod tests {
     }
 
     #[test]
-    fn the_board_gets_every_section() {
-        let sounds = sounds("board");
-        sounds.save(3, 0, "cutoff 300\n").unwrap();
-        let commands = sounds.all_board_commands();
-        let sections: usize = SONGS.iter().map(|song| song.sections.len()).sum();
-        assert_eq!(commands.len(), sections);
-        let saved: Vec<_> = commands.iter().filter(|c| c.starts_with(":save")).collect();
-        assert_eq!(saved.len(), 1);
-        assert!(saved[0].starts_with(":save 3 0 ") && saved[0].contains(" cutoff 300 "));
-        // The board reads at most 1500 letters.
-        assert!(saved[0].len() < 1000 && saved[0].ends_with('\n'));
-        assert!(commands.contains(&":reset 1 0\n".to_string()));
-        let _ = fs::remove_dir_all(&sounds.0);
+    fn every_section_has_its_own_file() {
+        let sounds = Sounds(PathBuf::new());
+        let mut files = std::collections::HashSet::new();
+        for (index, song) in SONGS.iter().enumerate() {
+            for section in 0..song.sections.len() {
+                assert!(files.insert(sounds.file(index, section).unwrap()));
+            }
+        }
+        // Sounds that people have already saved must be found again.
+        assert!(files.contains(Path::new("Pneuma-0.txt")));
     }
 
     #[test]
-    fn the_keys_match_the_buttons() {
-        assert_eq!(button_key("drive"), Some(b'1'));
-        assert_eq!(button_key("flanger"), Some(b'4'));
-        assert_eq!(button_key("volume"), None);
+    fn the_board_gets_the_whole_sound_in_one_line() {
+        let command = board_command("cutoff 300\nfuzz 0.4\n");
+        assert!(command.starts_with(":sound ") && command.ends_with('\n'));
+        assert!(command.contains(" cutoff 300 ") && command.contains(" fuzz 0.4 "));
+        // The board reads at most 1500 letters.
+        assert!(command.len() < 1000 && command.matches('\n').count() == 1);
     }
 }

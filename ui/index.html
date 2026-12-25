@@ -13,7 +13,7 @@
   select:disabled, button:disabled { opacity: .5; }
   #play { min-width: 110px; background: #f2f2f0; color: #1b1d20; border-color: transparent; font-weight: 600; }
 
-  #songs { display: grid; grid-template-columns: 240px 1fr auto auto; gap: 8px 16px; align-items: center; }
+  #songs { display: grid; grid-template-columns: 240px 1fr auto auto auto; gap: 8px 16px; align-items: center; }
   #song { font-size: 18px; font-weight: 600; }
   #sections { display: flex; gap: 8px; }
   #sections button { min-width: 110px; }
@@ -64,6 +64,7 @@
   <div id="sections"></div>
   <button id="save" disabled>Save</button>
   <button id="original" disabled>Back to original</button>
+  <button id="board" hidden>Put this sound on the board</button>
   <p id="about"></p>
 </section>
 
@@ -73,7 +74,6 @@
   <label>Volume <input type="range" id="volume" min="0" max="1" step="0.01" value="0.2"><output id="volume-shown"></output></label>
   <button id="record" disabled>Record</button>
   <p id="message" role="status">Looking for ASIO drivers…</p>
-  <p id="buttons" role="status" hidden>Board connected</p>
 </footer>
 
 <script src="main.js"></script>
