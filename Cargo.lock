@@ -2030,10 +2030,11 @@ dependencies = [
 
 [[package]]
 name = "pedal-desktop"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "effects",
  "record-rs",
+ "serde",
  "serialport",
  "tauri",
  "tauri-build",

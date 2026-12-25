@@ -1,6 +1,6 @@
 # pedal-desktop
 
-A guitar pedalboard for Windows: drive, tremolo, delay and flanger in a row, with knobs you can turn while playing.
+A bass pedalboard for Windows: choose a song by Tool and a section of it, and turn the knobs of eight pedals while playing.
 
 It is written in Rust with [Tauri](https://tauri.app). The effects come from [pedal-rs](https://github.com/soockee/pedal-rs), where they also run on an ESP32, and the sound goes through [record-rs](https://github.com/soockee/record-rs).
 
@@ -10,17 +10,28 @@ You need 64-bit Windows and an audio interface with an ASIO driver. Only drivers
 
 1. Download `pedal-desktop.exe` from the [releases](https://github.com/soockee/pedal-desktop/releases) and start it. Windows may warn about it, because it is not signed.
 2. Turn your speakers or headphones down, choose your driver and click **Start**.
-3. Switch effects on and turn the knobs.
+3. Choose a song and a section, or stay in "Own sound" to try the pedals.
+4. Turn the knobs until it sounds right, then click **Save**. A `*` marks sections with changes that are not saved.
+
+Interviews and gear lists tell which effects Justin Chancellor uses in which song, but almost never how the knobs stand. The line below the song says what is known. Everything else is a starting point.
+
+Your versions are text files in `%APPDATA%\io.github.soockee.pedal-desktop\sounds`. **Back to original** deletes the version of the chosen section.
 
 All inputs of the interface are mixed and played on all its outputs. A microphone next to speakers can feed back.
 
 If you hear crackling, choose a larger buffer. If the sound comes too late, choose a smaller one. The driver may keep that size for other programs.
 
-Changing the delay time while playing starts the echoes over.
+The octave works with one note at a time. Chords sound rough. It is tuned for 48,000 samples per second: at 96,000, notes below about 70 Hz get rough too.
+
+## Record
+
+While playing, click **Record**, and again to stop, after at most two minutes. Your music folder then has a folder `Pedal` with three files for each recording: the plain bass, the bass with effects, and the knobs. The main volume does not change a recording.
 
 ## Buttons and LEDs
 
-The ESP32 board of [pedal-rs](https://github.com/soockee/pedal-rs#buttons-and-leds) can switch the effects. Connect it by USB, before or after starting the app. "Buttons connected" appears, and from then on the buttons, the LEDs and the window always show the same. When the board connects, the window takes over what is on there.
+The ESP32 board of [pedal-rs](https://github.com/soockee/pedal-rs#buttons-and-leds) can choose songs and sections and switch the effects. Connect it by USB, before or after starting the app. "Board connected" appears, and from then on the buttons, the LEDs and the window always show the same. When the board connects, the window takes over what is chosen there, and the board gets all your saved sounds. It keeps them without the computer.
+
+The board needs the program of pedal-rs from the same version or later. An older one is ignored.
 
 The app keeps the board's port open. Close the app before you flash the board or open its monitor.
 
