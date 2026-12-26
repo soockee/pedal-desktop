@@ -20,8 +20,8 @@
   #sections button[aria-pressed=true] { background: #f2f2f0; color: #1b1d20; border-color: #f2f2f0; font-weight: 600; }
   #about { grid-column: 1 / -1; color: #a9b0b5; font-size: 13px; min-height: 1.3em; }
 
-  #pedals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-  .pedal { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 12px; color: #1b1d20; min-width: 0; transition: filter .15s; }
+  #pedals { columns: 4; column-gap: 16px; }
+  .pedal { display: flex; flex-direction: column; gap: 10px; break-inside: avoid; margin-bottom: 16px; padding: 14px 16px; border-radius: 12px; color: #1b1d20; min-width: 0; transition: filter .15s; }
   .pedal.off { filter: saturate(.45) brightness(.85); }
   .pedal header { justify-content: space-between; align-items: center; }
   .pedal h2 { font-size: 21px; }

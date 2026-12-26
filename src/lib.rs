@@ -261,6 +261,21 @@ mod tests {
     }
 
     #[test]
+    fn the_window_shows_every_knob_once() {
+        let window = include_str!("../ui/main.js");
+        let mut shown: Vec<&str> = window
+            .split("knobs: [")
+            .skip(1)
+            .flat_map(|rest| rest.split(']').next().unwrap().split(", "))
+            .map(|name| name.trim_matches('"'))
+            .collect();
+        let mut all: Vec<&str> = KNOBS.iter().map(|knob| knob.name).collect();
+        shown.sort();
+        all.sort();
+        assert_eq!(shown, all);
+    }
+
+    #[test]
     fn records_without_and_with_effects() {
         let knobs = Knobs::default(); // the volume is 0, but the recording is not silent
         let mut board = board(&knobs, 48_000.0);
@@ -310,6 +325,10 @@ mod tests {
         let (text, changed) = sounds.load(1, 2).unwrap();
         assert!(changed && text.contains("fuzz 0.4\n") && text.contains("clean 0.5\n"));
         assert!(!sounds.load(1, 1).unwrap().1, "another section changed too");
+
+        // A file from before there was a compressor turns it off.
+        fs::write(sounds.file(1, 2).unwrap(), "fuzz 0.4\n").unwrap();
+        assert!(sounds.load(1, 2).unwrap().0.contains("compress 0\n"));
 
         sounds.reset(1, 2).unwrap();
         sounds.reset(1, 2).unwrap(); // nothing to do is fine

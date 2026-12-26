@@ -4,14 +4,16 @@ const $ = id => document.getElementById(id);
 // In the order in which the sound goes through them. The first knob of "on" switches the pedal:
 // off means that it is sent as 0. Its value is what a pedal starts with when it was 0.
 const PEDALS = [
+  { title: "Compressor", color: "#d9c65a", knobs: ["compress"], on: ["compress", 0.6] },
   { title: "Tone", color: "#b9a0e6", knobs: ["cutoff", "resonance", "sweep", "sweep_rate", "touch"] },
   { title: "Tremolo", color: "#5cbf9b", knobs: ["tremolo_rate", "tremolo_depth"], on: ["tremolo_depth", 0.8], effect: "tremolo" },
   { title: "Octave", color: "#e58fc0", knobs: ["pitch_steps", "pitch_level", "pitch_dry"], on: ["pitch_level", 0.7] },
   { title: "Chorus", color: "#6cc3d5", knobs: ["chorus"], on: ["chorus", 0.5] },
   { title: "Flanger", color: "#e8746a", knobs: ["flanger_rate", "flanger_depth", "flanger_feedback"], on: ["flanger_depth", 0.7], effect: "flanger" },
-  { title: "Drive", color: "#f0a035", knobs: ["fuzz", "bite", "gate"], on: ["fuzz", 0.5], effect: "drive" },
+  { title: "Drive", color: "#f0a035", knobs: ["fuzz", "split", "bite", "gate"], on: ["fuzz", 0.5], effect: "drive" },
   { title: "Delay", color: "#7fa8e8", knobs: ["delay_time", "delay_level", "delay_feedback"], on: ["delay_level", 0.4], effect: "delay" },
-  { title: "Amps", color: "#c9ccc4", knobs: ["clean", "effects", "deep", "bass", "middle", "treble", "volume"] },
+  { title: "Amps", color: "#c9ccc4", knobs: ["clean", "effects", "deep", "bass", "middle", "treble", "presence", "presence_at", "volume"] },
+  { title: "Room", color: "#a8c47a", knobs: ["room"], on: ["room", 0.35] },
 ];
 
 let songs = [], switches = [];
@@ -62,8 +64,8 @@ function setSwitch(pedal, on) {
 
 function press(pedal, on) {
   setSwitch(pedal, on);
-  // In the first song the switches are not part of the sound.
-  if (song > 0) turned(pedal.on[0]);
+  // In the first song the switches with a button on the board are not part of the sound.
+  if (song > 0 || !pedal.effect) turned(pedal.on[0]);
 }
 
 function draw(pedal, infos) {
@@ -104,8 +106,9 @@ function draw(pedal, infos) {
 
 function soundAsText(offIsZero = song > 0) {
   const lines = [...knobs].map(([name, { input, pedal }]) => {
-    // The first song keeps the knobs of switched-off pedals. In a real song, off is part of it.
-    const off = offIsZero && isOff(pedal) && pedal.on[0] === name;
+    // The first song keeps the knobs of pedals with a button on the board, because those always
+    // start switched off. For all others, off is part of the sound.
+    const off = (offIsZero || !pedal.effect) && isOff(pedal) && pedal.on[0] === name;
     return `${name} ${off ? 0 : input.value}\n`;
   });
   return lines.join("");

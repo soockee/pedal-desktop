@@ -1,6 +1,6 @@
 # pedal-desktop
 
-A bass pedalboard for Windows: choose a song by Tool and a section of it, and turn the knobs of eight pedals while playing.
+A bass pedalboard for Windows: choose a song by Tool and a section of it, and turn the knobs of ten pedals while playing.
 
 It is written in Rust with [Tauri](https://tauri.app). The effects come from [pedal-rs](https://github.com/soockee/pedal-rs), where they also run on an ESP32, and the sound goes through [record-rs](https://github.com/soockee/record-rs).
 
@@ -34,7 +34,7 @@ The ESP32 board of [pedal-rs](https://github.com/soockee/pedal-rs#buttons-and-le
 - **Put this sound on the board** sends what you hear in the window, also knobs you have not saved. The board remembers it when the power is off. Nothing else in the window changes the board.
 - The four buttons on the board also switch the same pedals in the window.
 
-The board needs the program of pedal-rs from the same version or later. An older one is ignored.
+The board needs the program of pedal-rs from the same version or later. An older one is ignored, or leaves out the knobs that it does not know.
 
 The app keeps the board's port open. Close the app before you flash the board or open its monitor.
 
