@@ -50,9 +50,4 @@ Because the effects are taken from the folder next to this one, a change in `ped
 
 ## Release
 
-GitHub builds the exe on every push. To publish it as a release, set the version in `Cargo.toml`, then push a tag:
-
-```powershell
-git tag v0.1.0
-git push origin v0.1.0
-```
+GitHub tests, builds and releases a new version (`v0.5.` and a number) on every push to `main`, unless only `.md` files changed. It uses the newest `main` of pedal-rs and record-rs, so push those first. After a change only there, start it by hand: Actions, Release, "Run workflow".
